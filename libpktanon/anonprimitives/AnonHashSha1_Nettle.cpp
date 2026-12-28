@@ -9,6 +9,7 @@
 #include "AnonFactory.h"
 #include <cstring>
 #include <nettle/sha1.h>
+#include <nettle/version.h>
 
 namespace pktanon
 {
@@ -27,7 +28,15 @@ AnonPrimitive::ANON_RESULT AnonHashSha1::anonymize_chain (void* buf, unsigned in
 
   sha1_init (&ctx);
   sha1_update (&ctx,  len, (unsigned char*) buf);
+#if NETTLE_VERSION_MAJOR >= 4
+/* Nettle 4: *_digest() no longer takes a length argument and always
+   writes the full digest; truncate via a temporary buffer. */
+  uint8_t digest[SHA1_DIGEST_SIZE];
+  sha1_digest (&ctx, digest);
+  memcpy ( (unsigned char*) buf, digest, std::min ( (int) len,  SHA1_DIGEST_SIZE) );
+#else
   sha1_digest (&ctx,  std::min ( (int) len,  SHA1_DIGEST_SIZE), (unsigned char*) buf);
+#endif
 
   if (SHA1_DIGEST_SIZE >= len || truncate)
   {
@@ -53,7 +62,13 @@ AnonPrimitive::ANON_RESULT AnonHashSha1::anonymize_internal ( const void* const 
 
   nettle_sha1_init (&ctx);
   nettle_sha1_update (&ctx,  len, (unsigned char*) src_buff);
+#if NETTLE_VERSION_MAJOR >= 4
+  uint8_t digest[SHA1_DIGEST_SIZE];
+  nettle_sha1_digest (&ctx, digest);
+  memcpy ( (unsigned char*) dst_buff, digest, std::min ( (int) len,  SHA1_DIGEST_SIZE) );
+#else
   nettle_sha1_digest (&ctx,  std::min ( (int) len,  SHA1_DIGEST_SIZE), (unsigned char*) dst_buff);
+#endif
 
   if (SHA1_DIGEST_SIZE >= len || truncate)
   {
